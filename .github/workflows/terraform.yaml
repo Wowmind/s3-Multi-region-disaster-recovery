@@ -1,0 +1,61 @@
+name: AWS Terraform Deployment
+
+on:
+  push:
+    branches:
+      - main     # Triggers apply when code merges to main
+  pull_request:
+    branches:
+      - main     # Triggers a preview plan for code reviews
+
+# Permissions required to authenticate safely with AWS (if using OIDC)
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform:
+    name: Terraform Pipeline
+    runs-on: ubuntu-latest
+
+    # Set global environment variables (Adjust to your target region)
+    env:
+      AWS_REGION: "us-east-1"
+
+    steps:
+      # 1. Pull the codebase into the runner
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      # 2. Authenticate to your AWS account securely using secrets
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # 3. Download and prepare the official HashiCorp Terraform CLI
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.8.0" # Match your local terraform version
+
+      # 4. Initialize working directory (downloads providers/modules)
+      - name: Terraform Init
+        run: terraform init
+
+      # 5. Check if the code is written correctly according to standards
+      - name: Terraform Format & Validate
+        run: |
+          terraform fmt -check
+          terraform validate
+
+      # 6. Generate speculative execution plan (Runs on both PRs and Main)
+      - name: Terraform Plan
+        run: terraform plan -input=false
+
+      # 7. Apply the changes safely (Runs ONLY when code is pushed/merged into Main)
+      - name: Terraform Apply
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: terraform apply -auto-approve -input=false

@@ -1,0 +1,28 @@
+name: PR merge from devel to stage
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    branches:
+      - devel
+      - stage
+
+jobs:
+    merge:
+        runs-on: ubuntu-latest
+        if: github.event.pull_request.merged == true && github.event.pull_request.base.ref == 'stage' && github.event.pull_request.head.ref == 'devel'
+        steps:
+            - name: Checkout stage branch
+              uses: actions/checkout@v3
+              with:
+                ref: stage
+
+            - name: Merge devel into stage
+              run: |
+                git config --global user.name "github-actions[bot]"
+                git config --global user.email "github-actions[bot]@users.noreply.github.com"
+                git merge origin/devel --no-ff -m "Merge devel into stage"
+
+            - name: Push changes to stage branch
+              run: |
+                git push origin stage

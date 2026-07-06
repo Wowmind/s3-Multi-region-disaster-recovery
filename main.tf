@@ -3,13 +3,23 @@
 resource "aws_s3_bucket" "primary" {
   provider = aws.primary
   bucket   = "${var.bucket_name}-${var.primary_region}"
+}
 
-  website {
-    index_document = "index.html"
+resource "aws_s3_bucket_website_configuration" "primary" {
+  provider = aws.primary
+  bucket   = aws_s3_bucket.primary.id
+
+  index_document {
+    suffix = "index.html"
   }
+}
 
-  versioning {
-    enabled = true
+resource "aws_s3_bucket_versioning" "primary" {
+  provider = aws.primary
+  bucket   = aws_s3_bucket.primary.id
+
+  versioning_configuration {
+    status = "Enabled"
   }
 }
 
@@ -19,12 +29,17 @@ resource "aws_s3_bucket" "replica" {
   provider = aws.replica
   bucket   = "${var.bucket_name}-${var.replica_region}"
 
-  versioning {
-    enabled = true
-  }
-
   lifecycle {
     prevent_destroy = true
+  }
+}
+
+resource "aws_s3_bucket_versioning" "replica" {
+  provider = aws.replica
+  bucket   = aws_s3_bucket.replica.id
+
+  versioning_configuration {
+    status = "Enabled"
   }
 }
 
@@ -79,7 +94,7 @@ resource "aws_s3_bucket_replication_configuration" "replication" {
   bucket   = aws_s3_bucket.primary.id
   role     = aws_iam_role.replication_role.arn
 
-  rules {
+  rule {
     id     = "replication-rule"
     status = "Enabled"
 
@@ -96,6 +111,11 @@ resource "aws_s3_bucket_replication_configuration" "replication" {
       prefix = ""
     }
   }
+
+  depends_on = [
+    aws_s3_bucket_versioning.primary,
+    aws_s3_bucket_versioning.replica
+  ]
 }
 
 
